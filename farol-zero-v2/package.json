@@ -1,0 +1,13 @@
+{
+  "name": "farol-zero-v2",
+  "version": "2.0.0",
+  "description": "Farol Zero V2 — campanha de 5 setores em Three.js, sem build.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node tests/logic-check.mjs"
+  },
+  "dependencies": {
+    "three": "0.186.0"
+  }
+}

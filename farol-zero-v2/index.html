@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#04131a">
+  <meta name="description" content="Farol Zero V2 — pilote um drone de manutenção e reative cinco setores de farol numa ilha abandonada.">
+  <title>Farol Zero V2</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2304131a'/%3E%3Ccircle cx='8' cy='8' r='4' fill='%2357e6ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+  <main id="game-root">
+    <canvas id="game-canvas" aria-label="Jogo 3D de Farol Zero"></canvas>
+    <div id="flash" aria-hidden="true"></div>
+
+    <section id="hud" class="hud" aria-label="Estado da missão">
+      <div class="hud-left">
+        <div class="hud-row"><span class="hud-label">INTEGRIDADE</span><strong id="hud-hp">100 / 100</strong></div>
+        <div class="meter"><i id="hud-hp-fill"></i></div>
+        <div class="hud-row hud-secondary"><span id="hud-energy" aria-label="Cristais coletados">◆ 0</span><span id="hud-kills" aria-label="Drones eliminados">☠ 0</span></div>
+      </div>
+      <div class="hud-center">
+        <span id="hud-level" class="hud-level">Setor 1 · Despertar</span>
+        <span id="hud-beacons" class="hud-beacons">● ● ●</span>
+      </div>
+      <div class="hud-right">
+        <span id="hud-timer" class="hud-timer">0:00</span>
+        <button id="btn-pause" class="icon-button" type="button" aria-label="Pausar">Ⅱ</button>
+      </div>
+    </section>
+
+    <div id="joystick" class="joystick" aria-label="Joystick virtual"><i id="joystick-knob"></i></div>
+
+    <section id="menu" class="screen">
+      <div class="panel">
+        <p class="eyebrow">PROTOCOLO DE EMERGÊNCIA · V2</p>
+        <h1>FAROL ZERO</h1>
+        <p class="lead">Pilote um drone de manutenção e reative os cinco setores da ilha.</p>
+        <ul class="rules">
+          <li><strong>Mova</strong> com WASD, setas ou joystick virtual — a mira é automática.</li>
+          <li><strong>Recolha cristais ◆</strong> deixados pelos drones inimigos.</li>
+          <li><strong>Canalize 2 s</strong> parado junto de um farol apagado (requer cristais em saldo).</li>
+          <li>Acenda todos os faróis do setor para avançar e escolher uma melhoria.</li>
+          <li>Cuidado: drones rápidos, blindados, artilheiros e seus projéteis.</li>
+        </ul>
+        <button id="btn-start" class="primary-button" type="button">Iniciar missão</button>
+        <button id="btn-quality" class="ghost-button" type="button">Gráficos: alta</button>
+        <p id="menu-best" class="best">Sem recorde ainda — acenda os 5 setores!</p>
+      </div>
+    </section>
+
+    <section id="upgrade" class="screen hidden" aria-live="polite">
+      <div class="panel panel-compact">
+        <h2 id="upgrade-title">Escolhe uma melhoria</h2>
+        <div class="upgrade-grid">
+          <button id="btn-up0" class="upgrade-card" type="button"></button>
+          <button id="btn-up1" class="upgrade-card" type="button"></button>
+          <button id="btn-up2" class="upgrade-card" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay" class="screen hidden" aria-live="polite">
+      <div class="panel">
+        <h2 id="overlay-title"></h2>
+        <p id="overlay-lines" class="lead"></p>
+        <button id="btn-resume" class="primary-button hidden" type="button">Retomar</button>
+        <button id="btn-restart" class="ghost-button" type="button">Reiniciar campanha</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
