@@ -1,74 +1,132 @@
-// Farol Zero – fixed values. Adjust gameplay numbers here.
-// three.js version is pinned for the whole project (see vendor/).
+// Farol Zero V2 – fonte única de números de balanceamento.
+// Tudo que define dificuldade, economia e progression vive aqui.
 export const THREE_VERSION = '0.186.0';
 
 export const CONFIG = {
-  arena: { size: 36, wallHeight: 0.8 },
+  arena: { wallHeight: 0.8 },
 
   player: {
     hp: 100,
-    maxHp: 100,
-    speed: 6,          // units/s
-    radius: 0.8,       // collision circle (XZ plane)
+    speed: 6,          // unidades/s
+    radius: 0.8,
+    spawn: [0, 4],     // posição inicial (x, z)
   },
 
   combat: {
-    fireInterval: 0.6,   // s entre disparos do robô
-    range: 10,           // alcance do tiro automático
-    projectileSpeed: 18, // unidades/s
+    fireInterval: 0.6,     // s entre disparos do robô (base; melhorias multiplicam)
+    range: 10,             // alcance do tiro automático
+    projectileSpeed: 18,   // unidades/s
     projectileDamage: 1,
     projectileLifetime: 1, // expira após 1 s ou 1 alvo
-    contactDamage: 10,
-    invulnTime: 0.8,     // invulnerabilidade global após dano
+    invulnTime: 0.8,       // invulnerabilidade global após dano
   },
 
-  // Phase 5: continuous edge spawning (replaces the fixed five), + fast drone
+  // Tipos de inimigo. Silhueta + cor distintos por tipo (legibilidade).
   enemies: {
-    hp: 2,
-    speed: 3.2,
-    radius: 0.7,
-    damage: 10,        // contact damage, regular drone
-    separation: 0.6,   // drones se separam abaixo dessa distância
-    spawnInterval: 2,  // s between edge spawns (no drone yet at t=0)
-    intervalStep: 0.3, // each lit beacon shortens the interval by 0.3 s
-    maxEnemies: 24, // teto; at cap the spawn is deferred (NOT queued)
-    minPlayerDist: 6, // never spawn closer to the player than this
-    spawnTries: 8, // candidate edge points per interval
-    fast: { // "drone veloz": introduced after the first beacon
-      afterBeacons: 1,
-      chance: 0.5, // share of new spawns that are fast
-      hpMul: 0.5, // metade da vida          -> 1
-      speedMul: 1.4, // velocidade 40% maior   -> 4.48
-      dmgMul: 1.25, // 25% de dano            -> 12.5
-      scale: 0.85, // slightly smaller silhouette (Phase 7 refines)
+    separation: 0.6,     // distância mínima entre drones antes de se empurrar
+    minPlayerDist: 6,    // nunca surgir mais perto do jogador que isso
+    spawnTries: 8,       // pontos de borda candidatos por tentativa de spawn
+    types: {
+      regular: { hp: 2, speed: 3.2, radius: 0.7, damage: 10, scale: 1.0 },
+      fast:    { hp: 1, speed: 4.5, radius: 0.6, damage: 12, scale: 0.85 },
+      tank:    { hp: 8, speed: 1.9, radius: 1.05, damage: 20, scale: 1.45 },
+      shooter: {
+        hp: 3, speed: 2.6, radius: 0.75, damage: 8, scale: 1.05,
+        shootInterval: 2.4, // s entre tiros do artilheiro
+        shootRange: 9,      // só atira a esta distância ou menos
+        projSpeed: 8,
+        projDamage: 8,
+        projLifetime: 3,
+      },
     },
+    enemyProjectileCap: 30, // projéteis inimigos simultâneos
   },
 
   resources: {
-    startingCrystals: 6, // cristais soltos iniciais (posições fixas no campo)
-    maxLoose: 30,        // limite de cristais soltos; acima disso, sem novos drops
+    maxLoose: 30,        // limite de cristais soltos no campo
     crystalRadius: 0.35,
-    collectRadius: 1.3, // distância de coleta automática (centro do cristal)
-    dropPerKill: 5, // cristais soltos por drone abatido (salvado)
+    collectRadius: 1.3,  // raio base de coleta (melhoria "ímã" multiplica)
+    dropPerKill: 5,      // cristais soltos por drone abatido
   },
 
-  beacons: {
-    count: 3,
-    cost: 8,          // cristais por farol (cobrados 1x, só na conclusão)
-    channelTime: 2,  // s contínuo na área do farol com saldo suficiente
-    radius: 3,       // área de influência do farol
-    spots: [[-15, 2], [15, 2], [0, -13]], // dentro da arena, bem separados
+  // Progressão da campanha. Cada setor: arena, faróis, pressão e mix de inimigos.
+  // weights: peso relativo de cada tipo no sorteio de spawn.
+  progression: {
+    levelClearHeal: 20, // vida restaurada ao concluir um setor (não passa do máx)
+    bestTimeKey: 'farolzero2.bestTime',
   },
+
+  levels: [
+    {
+      name: 'Setor 1 · Despertar',
+      arena: { size: 36 },
+      beacons: {
+        count: 3, cost: 8, channelTime: 2, radius: 3,
+        spots: [[-15, 2], [15, 2], [0, -13]],
+      },
+      spawn: { interval: 2.2, intervalStep: 0.3, maxEnemies: 18, weights: { regular: 1 } },
+      startCrystals: 6,
+    },
+    {
+      name: 'Setor 2 · Enxame',
+      arena: { size: 36 },
+      beacons: {
+        count: 3, cost: 10, channelTime: 2, radius: 3,
+        spots: [[-13, -12], [13, -12], [0, 13]],
+      },
+      spawn: { interval: 2.0, intervalStep: 0.3, maxEnemies: 22, weights: { regular: 1, fast: 0.6 } },
+      startCrystals: 6,
+    },
+    {
+      name: 'Setor 3 · Artilharia',
+      arena: { size: 38 },
+      beacons: {
+        count: 3, cost: 12, channelTime: 2, radius: 3,
+        spots: [[-16, -2], [16, -2], [0, 14]],
+      },
+      spawn: { interval: 1.8, intervalStep: 0.3, maxEnemies: 24, weights: { regular: 1, fast: 0.6, tank: 0.35, shooter: 0.3 } },
+      startCrystals: 6,
+    },
+    {
+      name: 'Setor 4 · Cerco',
+      arena: { size: 40 },
+      beacons: {
+        count: 4, cost: 14, channelTime: 2, radius: 3,
+        spots: [[-14, -13], [14, -13], [-14, 13], [14, 13]],
+      },
+      spawn: { interval: 1.6, intervalStep: 0.3, maxEnemies: 26, weights: { regular: 1, fast: 0.8, tank: 0.4, shooter: 0.4 } },
+      startCrystals: 6,
+    },
+    {
+      name: 'Setor 5 · Núcleo',
+      arena: { size: 40 },
+      beacons: {
+        count: 4, cost: 16, channelTime: 2, radius: 3,
+        spots: [[0, -15], [0, 15], [-15, 0], [15, 0]],
+      },
+      spawn: { interval: 1.4, intervalStep: 0.25, maxEnemies: 30, weights: { regular: 1, fast: 1, tank: 0.5, shooter: 0.5 } },
+      startCrystals: 6,
+    },
+  ],
+
+  // Melhorias offered entre setores (sorteadas 3 de 6 por vez).
+  upgrades: { choicesPerOffer: 3 },
 
   colors: {
+    background: 0x050b16,
     ground: 0x10233f,
+    outerGround: 0x081426,
     grid: 0x1d3a63,
     wall: 0x2a4a78,
     wallTrim: 0x37e0ff,
+    decoration: 0x16304f,
     robot: 0xf2f5f7,
     robotAccent: 0x37e0ff,
-    enemy: 0xff6b57,   // coral (drones comuns)
-    enemyFast: 0xffb347, // amber (drones velozes)
+    enemy: 0xff6b57,        // coral (regular)
+    enemyFast: 0xffb347,    // âmbar (veloz)
+    enemyTank: 0x9a5cff,    // violeta (tanque)
+    enemyShooter: 0xe84393, // rosa (artilheiro)
+    enemyProjectile: 0xff4f6d,
     projectile: 0x37e0ff,
     crystal: 0x37e0ff,
     beaconOff: 0x51637d,
@@ -77,31 +135,28 @@ export const CONFIG = {
   },
 
   camera: {
-    elevationDeg: 50,   // tilt from horizon (90 = top-down)
-    margin: 1.2,        // framing margin around arena
-    distance: 80,       // ortho depth (only affects near/far)
+    elevationDeg: 50,
+    margin: 1.2,
+    distance: 80, // profundidade ortográfica (só afeta near/far)
   },
 
   perf: {
     maxPixelRatio: 1.5,
-    maxDt: 0.05,        // clamp dt to 0.05 s
-    maxProjectiles: 40,
+    lowPixelRatio: 1,
+    maxDt: 0.05,          // clamp de dt
+    maxProjectiles: 40,   // projéteis do jogador
+    maxParticles: 80,     // pool de partículas
   },
 };
 
-// Pure framing math shared by world.js (camera) and tests.
-// For an orthographic camera tilted by elevation phi, the arena square
-// projects to viewW x viewH on screen:
-//   viewW = size * margin
-//   viewH = size * margin * sin(phi)
+// Enquadramento ortográfico: a arena inteira entra na tela preservando aspect.
 export const PROJECTED_HEIGHT = Math.sin((CONFIG.camera.elevationDeg * Math.PI) / 180);
 
-export function computeOrthoBounds(aspect, config = CONFIG) {
-  const { size, wallHeight } = config.arena;
+export function computeOrthoBounds(aspect, arenaSize = CONFIG.levels[0].arena.size, config = CONFIG) {
+  const { wallHeight } = CONFIG.arena;
   const m = config.camera.margin;
-  const viewW = size * m;
-  const viewH = (size + wallHeight * 2) * m * PROJECTED_HEIGHT;
-  // Fit whole arena, preserving aspect:
+  const viewW = arenaSize * m;
+  const viewH = (arenaSize + wallHeight * 2) * m * PROJECTED_HEIGHT;
   if (aspect * viewH < viewW) return { width: viewW, height: viewW / aspect };
   return { width: viewH * aspect, height: viewH };
 }

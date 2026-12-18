@@ -1,10 +1,9 @@
-// Farol Zero – keyboard + virtual joystick.
-// Exposes a normalized movement vector (XZ plane, camera faces -Z so
-// input axes map 1:1 to world axes) and reset().
+// Farol Zero V2 – teclado + joystick virtual (Pointer Events com captura).
+// Vetor normalizado no plano XZ; sem velocidade extra em diagonais.
 export function createInput({ baseEl, knobEl }) {
   const keys = new Set();
   const joystick = { active: false, pointerId: null, x: 0, z: 0 };
-  const KNOB_RANGE = 40; // px the knob may travel from center
+  const KNOB_RANGE = 40;
   let baseCenter = { x: 0, y: 0 };
 
   const KEY_VECTORS = [
@@ -29,9 +28,7 @@ export function createInput({ baseEl, knobEl }) {
     const len = Math.hypot(dx, dz) || 1;
     const clamped = Math.min(len, KNOB_RANGE);
     const v = { x: (dx / len) * (clamped / KNOB_RANGE), z: (dz / len) * (clamped / KNOB_RANGE) };
-    const mag = Math.hypot(v.x, v.z);
-    // Dead zone: ignore very small motions.
-    return mag < 0.12 ? { x: 0, z: 0 } : v;
+    return Math.hypot(v.x, v.z) < 0.12 ? { x: 0, z: 0 } : v; // dead zone
   }
 
   function updateKnob(v) {
@@ -54,13 +51,15 @@ export function createInput({ baseEl, knobEl }) {
     joystick.pointerId = e.pointerId;
     joystick.active = true;
     const v = joystickVectorFromEvent(e);
-    joystick.x = v.x; joystick.z = v.z;
+    joystick.x = v.x;
+    joystick.z = v.z;
     updateKnob(v);
   }
   function pointerMove(e) {
     if (joystick.pointerId !== e.pointerId) return;
     const v = joystickVectorFromEvent(e);
-    joystick.x = v.x; joystick.z = v.z;
+    joystick.x = v.x;
+    joystick.z = v.z;
     updateKnob(v);
   }
   function pointerEnd(e) {
@@ -74,6 +73,11 @@ export function createInput({ baseEl, knobEl }) {
   baseEl.addEventListener('pointercancel', pointerEnd);
   baseEl.addEventListener('lostpointercapture', pointerEnd);
 
+  // Em telas de toque o joystick aparece; no desktop ele fica invisível.
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    baseEl.classList.add('visible');
+  }
+
   window.addEventListener('keydown', keyDown);
   window.addEventListener('keyup', keyUp);
   window.addEventListener('blur', clearAll);
@@ -81,12 +85,13 @@ export function createInput({ baseEl, knobEl }) {
 
   function getVector() {
     if (joystick.active) return { x: joystick.x, z: joystick.z };
-    let x = 0, z = 0;
+    let x = 0;
+    let z = 0;
     for (const [a, b, vx, vz] of KEY_VECTORS) {
       if (keys.has(a) || keys.has(b)) { x += vx; z += vz; }
     }
     const len = Math.hypot(x, z);
-    if (len > 1) { x /= len; z /= len; } // no extra diagonal speed
+    if (len > 1) { x /= len; z /= len; }
     return { x, z };
   }
 

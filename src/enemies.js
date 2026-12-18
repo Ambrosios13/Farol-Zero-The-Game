@@ -1,150 +1,189 @@
-// Farol Zero – Phase 5: continuous pressure.
-// Drones no longer sit in five fixed slots: they spawn at the arena edges on
-// a timer (spawnInterval, shortening per lit beacon), capped at maxEnemies.
-// After `fast.afterBeacons` beacons, a share of spawns are the fast drone
-// (half hp, 40% faster, 25% more contact damage) with its own silhouette.
+// Farol Zero V2 – drones: spawn contínuo nas bordas, 4 tipos, perseguição,
+// separação e artilharia (shooter atira no jogador via onShoot).
+// Pools de grupos por tipo: restart não aloca/desaloca meshes.
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 
-export function createEnemies({ scene, config, onKill = null }) {
-  const {
-    hp: baseHp, speed: baseSpeed, radius,
-    spawnInterval, intervalStep, maxEnemies,
-    minPlayerDist, spawnTries, separation, fast,
-  } = config.enemies;
-  const halfLimit = config.arena.size / 2 - radius;
+const TYPE_KEYS = ['regular', 'fast', 'tank', 'shooter'];
 
-  // Shared geometry — reused across restarts, never disposed here.
+export function createEnemies({ scene, config, fx = null, onKill = null, onShoot = null }) {
+  const { separation, minPlayerDist, spawnTries, types, enemyProjectileCap } = config.enemies;
+  void enemyProjectileCap; // usado pelo combat via config direta
+
+  // --- recursos visuais compartilhados -----------------------------------
   const bodyGeo = new THREE.BoxGeometry(1.1, 0.7, 1.1);
   const eyeGeo = new THREE.BoxGeometry(0.5, 0.22, 0.2);
   const finGeo = new THREE.BoxGeometry(1.5, 0.12, 0.3);
   const rotorGeo = new THREE.CylinderGeometry(0.9, 0.9, 0.08, 12);
+  const armorGeo = new THREE.BoxGeometry(1.35, 0.35, 1.35); // tanque: placa extra
+  const barrelGeo = new THREE.BoxGeometry(0.22, 0.22, 0.9); // shooter: canhão
   const rotorMat = new THREE.MeshLambertMaterial({
     color: 0x2b6f8f, transparent: true, opacity: 0.55,
   });
-  // One body material per kind (regular coral / fast amber) — created once.
   const eyeMat = new THREE.MeshLambertMaterial({ color: 0x141b26 });
-  const finMat = new THREE.MeshLambertMaterial({ color: 0xcf3f2c });
-  const bodyMats = {
-    regular: new THREE.MeshLambertMaterial({ color: config.colors.enemy }),
-    fast: new THREE.MeshLambertMaterial({ color: config.colors.enemyFast }),
+  const bodyMats = {};
+  for (const key of TYPE_KEYS) {
+    const colorName = { regular: 'enemy', fast: 'enemyFast', tank: 'enemyTank', shooter: 'enemyShooter' }[key];
+    bodyMats[key] = new THREE.MeshLambertMaterial({ color: config.colors[colorName] });
+  }
+  const finMats = {
+    regular: new THREE.MeshLambertMaterial({ color: 0xcf3f2c }),
+    fast: new THREE.MeshLambertMaterial({ color: 0xd98a1f }),
+    tank: new THREE.MeshLambertMaterial({ color: 0x6a34c9 }),
+    shooter: new THREE.MeshLambertMaterial({ color: 0xb02a6e }),
   };
 
+  // --- pools --------------------------------------------------------------
+  const pools = { regular: [], fast: [], tank: [], shooter: [] };
   const list = [];
-  let timer = 0; // counts up; at the interval it tries one spawn attempt batch
+  let timer = 0;
+  let halfLimit = 10;
 
-  function makeDrone(kind, x, z) {
-    const isFast = kind === 'fast';
+  function buildDrone(kind) {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(bodyGeo, bodyMats[isFast ? 'fast' : 'regular']);
+    const body = new THREE.Mesh(bodyGeo, bodyMats[kind]);
     body.position.y = 1.1;
     group.add(body);
     const eye = new THREE.Mesh(eyeGeo, eyeMat);
-    eye.position.set(0, 1.15, 0.55); // group's +Z faces the player
+    eye.position.set(0, 1.15, 0.55); // +Z encara o jogador
     group.add(eye);
     for (const sx of [-1, 1]) {
-      const fin = new THREE.Mesh(finGeo, finMat);
+      const fin = new THREE.Mesh(finGeo, finMats[kind]);
       fin.position.set(sx * 0.9, 1.05, 0);
       group.add(fin);
     }
     const rotor = new THREE.Mesh(rotorGeo, rotorMat);
     rotor.position.y = 1.55;
     group.add(rotor);
-
-    const drone = {
-      kind,
-      x: THREE.MathUtils.clamp(x, -halfLimit, halfLimit),
-      z: THREE.MathUtils.clamp(z, -halfLimit, halfLimit),
-      hp: isFast ? baseHp * fast.hpMul : baseHp,
-      maxHp: baseHp,
-      speed: isFast ? baseSpeed * fast.speedMul : baseSpeed,
-      radius,
-      damage: isFast ? (config.enemies.damage ?? config.combat.contactDamage) * fast.dmgMul
-        : (config.enemies.damage ?? config.combat.contactDamage),
-      alive: true,
-      group,
-      rotor,
-    };
-    const s = isFast ? fast.scale : 1;
-    group.scale.setScalar(s);
-    group.position.set(drone.x, 0, drone.z);
+    let extra = null;
+    if (kind === 'tank') {
+      extra = new THREE.Mesh(armorGeo, bodyMats.tank);
+      extra.position.y = 1.62;
+      group.add(extra);
+    } else if (kind === 'shooter') {
+      extra = new THREE.Mesh(barrelGeo, eyeMat);
+      extra.position.set(0, 1.1, 0.75); // canhão aponta para +Z (o jogador)
+      group.add(extra);
+    }
     scene.add(group);
-    list.push(drone);
-    return drone;
+    return { kind, group, rotor, extra };
   }
 
-  // Test/edge hook: spawn a drone at an exact point (kind: 'regular'|'fast').
+  function acquire(kind) {
+    const pooled = pools[kind].pop();
+    if (pooled) {
+      pooled.group.visible = true;
+      return pooled;
+    }
+    return buildDrone(kind);
+  }
+
+  function release(d) {
+    d.group.visible = false;
+    pools[d.kind].push(d);
+  }
+
   function spawnAt(x, z, kind = 'regular') {
-    return makeDrone(kind, x, z);
+    const t = types[kind];
+    const d = acquire(kind);
+    d.x = THREE.MathUtils.clamp(x, -halfLimit, halfLimit);
+    d.z = THREE.MathUtils.clamp(z, -halfLimit, halfLimit);
+    d.hp = t.hp;
+    d.maxHp = t.hp;
+    d.speed = t.speed;
+    d.radius = t.radius;
+    d.damage = t.damage;
+    d.shootTimer = t.shootInterval ? Math.random() * t.shootInterval * 0.5 : 0;
+    d.alive = true;
+    const s = t.scale;
+    d.group.scale.setScalar(s);
+    d.group.position.set(d.x, 0, d.z);
+    d.group.rotation.y = 0;
+    list.push(d);
+    return d;
   }
 
-  function pickKind(litCount) {
-    if (litCount >= fast.afterBeacons && Math.random() < fast.chance) return 'fast';
-    return 'regular';
+  function pickKind(weights) {
+    let total = 0;
+    const keys = [];
+    for (const [k, w] of Object.entries(weights)) {
+      total += w;
+      keys.push([k, w]);
+    }
+    let r = Math.random() * total;
+    for (const [k, w] of keys) {
+      r -= w;
+      if (r <= 0) return k;
+    }
+    return keys[0][0];
   }
 
   function edgeCandidate() {
-    // A random point on one of the four walls (inside the half-limits).
     const t = THREE.MathUtils.randFloat(-halfLimit, halfLimit);
     const side = Math.floor(Math.random() * 4);
-    switch (side) {
-      case 0: return [-halfLimit, t];
-      case 1: return [halfLimit, t];
-      case 2: return [t, -halfLimit];
-      default: return [t, halfLimit];
-    }
+    if (side === 0) return [-halfLimit, t];
+    if (side === 1) return [halfLimit, t];
+    if (side === 2) return [t, -halfLimit];
+    return [t, halfLimit];
   }
 
-  function trySpawn(litCount, player) {
-    if (list.length >= maxEnemies) {
-      // Cap reached: defer (do NOT queue anything) and retry next interval.
-      return false;
-    }
+  function trySpawn(levelCfg, target) {
+    const sp = levelCfg.spawn;
+    if (list.length >= sp.maxEnemies) return false; // teto: adia, sem fila
     for (let i = 0; i < spawnTries; i++) {
       const [x, z] = edgeCandidate();
-      if (Math.hypot(x - player.x, z - player.z) < minPlayerDist) continue;
-      makeDrone(pickKind(litCount), x, z);
+      if (Math.hypot(x - target.x, z - target.z) < minPlayerDist) continue;
+      spawnAt(x, z, pickKind(sp.weights));
       return true;
     }
-    // No valid candidate this round: try again at the next interval.
     return false;
   }
 
-  function reset() {
-    for (const d of list) scene.remove(d.group);
-    list.length = 0;
-    timer = 0;
-  }
-
-  function damage(drone, dmg) {
-    if (!drone || !drone.alive) return;
-    drone.hp -= dmg;
-    if (drone.hp <= 0) {
-      drone.alive = false;
-      drone.group.visible = false; // hidden until sweep() removes it
-      if (onKill) onKill(drone.x, drone.z); // drop hook (Phase 4)
+  function damage(d, dmg) {
+    if (!d || !d.alive) return;
+    d.hp -= dmg;
+    if (fx && d.hp > 0) fx.burst(d.x, d.z, config.colors.enemy, 3, 3);
+    if (d.hp <= 0) {
+      d.alive = false;
+      d.group.visible = false;
+      if (fx) {
+        const color = {
+          regular: config.colors.enemy, fast: config.colors.enemyFast,
+          tank: config.colors.enemyTank, shooter: config.colors.enemyShooter,
+        }[d.kind];
+        fx.burst(d.x, d.z, color, 12, 5);
+      }
+      if (onKill) onKill(d.x, d.z, d);
     }
   }
 
-  // Remove dead drones from list and scene (call once per frame, after combat).
   function sweep() {
     for (let i = list.length - 1; i >= 0; i--) {
       const d = list[i];
       if (d.alive) continue;
-      scene.remove(d.group);
+      release(d);
       list.splice(i, 1);
     }
   }
 
-  function update(dt, target, litCount = 0) {
-    // Spawning: at least one edge point free of the player, under the cap.
+  function reset(size) {
+    halfLimit = size / 2 - config.player.radius;
+    for (const d of list) release(d);
+    list.length = 0;
+    timer = 0;
+  }
+
+  function update(dt, target, litCount, levelCfg) {
+    const sp = levelCfg.spawn;
+    // 1) spawn: intervalo encurta a cada farol aceso
     timer += dt;
-    const interval = Math.max(0.3, spawnInterval - litCount * intervalStep);
+    const interval = Math.max(0.3, sp.interval - litCount * sp.intervalStep);
     if (timer >= interval) {
       timer = 0;
-      trySpawn(litCount, target);
+      trySpawn(levelCfg, target);
     }
-    const minDist = radius * 2 + separation;
-    // 1) direct chase (each drone uses its own speed)
+    const minDist = 0.7 * 2 + separation; // distância média entre drones
+    // 2) perseguição direta + cadência de tiro do artilheiro
     for (const d of list) {
       if (!d.alive) continue;
       const dx = target.x - d.x;
@@ -155,8 +194,16 @@ export function createEnemies({ scene, config, onKill = null }) {
         d.z += (dz / dist) * d.speed * dt;
         d.group.rotation.y = Math.atan2(dx, dz);
       }
+      const t = types[d.kind];
+      if (t.shootInterval && onShoot) {
+        d.shootTimer -= dt;
+        if (d.shootTimer <= 0 && dist <= t.shootRange && dist > 0.5) {
+          d.shootTimer = t.shootInterval;
+          onShoot(d.x, d.z, dx / dist, dz / dist, t.projSpeed, t.projDamage, t.projLifetime);
+        }
+      }
     }
-    // 2) pairwise separation
+    // 3) separação por pares (O(n²), n ≤ 30 — barato)
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       if (!a.alive) continue;
@@ -176,7 +223,7 @@ export function createEnemies({ scene, config, onKill = null }) {
         b.z += uz * push;
       }
     }
-    // 3) bounds + sync visuals
+    // 4) limites + sincronia visual
     for (const d of list) {
       if (!d.alive) continue;
       d.x = THREE.MathUtils.clamp(d.x, -halfLimit, halfLimit);

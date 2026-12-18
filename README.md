@@ -1,14 +1,27 @@
-# 🔦 Farol Zero
+# 🔦 Farol Zero — V2
 
-> **Um jogo 3D inteiramente desenvolvido com IA local — sem API pay-per-use, sem login, sem nuvem.**
+> **Campanha completa de 5 setores em Three.js, sem build, sem API pay-per-use, sem nuvem — 100% desenvolvida com IA local.**
 
-Farol Zero é um jogo de ação e estratégia em arena 3D onde você controla um robô de manutenção precisa coletar cristais de energia e reativar três faróis tecnológicos espalhados por uma ilha abandonada, tudo enquanto drones hostis tentam impedir sua missão.
+Farol Zero V2 é a evolução do MVP original: um jogo de ação e estratégia 3D onde você controla um robô de manutenção que coleta cristais de energia e reativa faróis tecnológicos numa ilha abandonada — agora em **5 setores progressivos**, com **4 tipos de inimigos**, **melhorias entre fases** e **recorde de tempo**.
 
-**Vitória** ao acender os 3 faróis. **Derrota** ao Zerar sua vida.
+**Vitória:** reative todos os faróis dos 5 setores. **Derrota:** zerou sua vida.
 
 ---
 
-## 🎮 Jogue Agora
+## 📸 Screenshots
+
+| | |
+|---|---|
+| ![Menu principal](docs/screens/01-menu.png) | ![Gameplay — Setor 1: Despertar](docs/screens/02-gameplay-setor1.png) |
+| **Menu principal** (com seletor de gráficos) | **Setor 1 — Despertar:** drones regulares |
+| ![Gameplay — Setor 3: Artilharia](docs/screens/03-gameplay-setor3.png) | ![Gameplay — Setor 5: Núcleo](docs/screens/04-gameplay-setor5.png) |
+| **Setor 3 — Artilharia:** blindados e artilheiros | **Setor 5 — Núcleo:** pressão máxima |
+| ![Tela de melhorias](docs/screens/05-melhorias.png) | ![Pausa](docs/screens/06-pausa.png) |
+| **Melhorias:** escolha 1 de 3 entre setores | **Pausa** (P / Esc / perda de foco) |
+
+---
+
+## 🎮 Como Rodar
 
 ### Pré-requisitos
 - [Node.js](https://nodejs.org/) 18+
@@ -18,18 +31,16 @@ Farol Zero é um jogo de ação e estratégia em arena 3D onde você controla um
 ### Instalação
 
 ```bash
-# Clone o repositório
-git clone https://github.com/SEU-USUARIO/farol-zero.git
+git clone https://github.com/Ambrosios13/farol-zero.git
 cd farol-zero
-
-# Instale as dependências
-npm install
 ```
 
-### Como rodar
+**Nenhum `npm install` é necessário** para jogar: o Three.js 0.186.0 já vive em `vendor/` (navegador, via import map). Para rodar os testes, instale com `npm install`.
+
+### Como jogar
 
 ```bash
-npm start
+npm start        # ou: node server.mjs
 ```
 
 Abra [http://localhost:3000](http://localhost:3000) no navegador.
@@ -42,52 +53,91 @@ Abra [http://localhost:3000](http://localhost:3000) no navegador.
 
 | Plataforma | Controle |
 |---|---|
-| **Desktop** | WASD ou Setas para mover · Mira automática |
-| **Celular** | Joystick virtual (arraste) · Toque para mover |
+| **Desktop** | WASD ou setas para mover · mira automática · **P / Esc** pausa |
+| **Celular** | Joystick virtual (arraste) · toque para mover |
 
-### Objetivo
-1. Colete **cristais de energia** (pontos ciano no chão) — o robô começa com 6 cristais
-2. Mate **drones inimigos** (corais) para coletar mais cristais (cada drop 5 cristais)
-3. Fique parado dentro da área de um **farol** com saldo ≥ 8 cristais por **2 segundos** para ativá-lo
-4. Acenda os **3 faróis** para vencer
+### Ciclo de jogo
+1. **Cristais ◆** caem de drones abatidos; colete por proximidade
+2. **Faróis:** pare junto de um farol apagado por **2 s** com cristais em saldo para acendê-lo
+3. **Objetivo:** acenda todos os faróis do setor para avançar
+4. Entre setores, **escolha 1 de 3 melhorias**
+5. Reative os **5 setores** o mais rápido possível (recorde de tempo!)
 
-### Dicas
-- Drones atacam por contato — use o terreno a seu favor
-- Cristais soltos têm limite de 30 no campo — planeje suas rotas
-- Sair da área de um farol cancela seu progresso — não saia até acender!
+### Progressão — 5 Setores
+
+| Setor | Nome | Faróis | Custo | Novidades |
+|---|---|---|---|---|
+| 1 | Despertar | 3 | 8 | drones regulares |
+| 2 | Enxame | 3 | 10 | + rápidos (âmbar) |
+| 3 | Artilharia | 3 | 12 | + blindados (violeta) e artilheiros (rosa, atiram projéteis) |
+| 4 | Cerco | 4 | 14 | mais faróis, spawns mais rápidos |
+| 5 | Núcleo | 4 | 16 | pressão máxima |
+
+### Melhorias (entre setores)
+
+| Melhoria | Efeito |
+|---|---|
+| Sobrecarga de tiro | +25% cadência |
+| Motores turbo | +20% velocidade |
+| Blindagem extra | +25 vida máx. |
+| Ogivas pesadas | +30% dano |
+| Ímã quântico | +50% raio de coleta |
+| Nanorreparo | +40 vida |
+
+### Controles extras
+- **P / Esc** — pausar/retomar (perder foco da janela também pausa)
+- **Gráficos leve/alta** no menu — reduz pixel ratio e desliga partículas
+- Debug no console: `farolDebug.win()`, `farolDebug.lose()`, `farolDebug.level(n)`
 
 ---
 
 ## 🏗️ Stack Técnica
 
-- **Three.js** (r186) — motor 3D com WebGL, sombras PCF soft, tone mapping ACES
-- **Vanilla JS ES Modules** — zero frameworks, zero bundlers
-- **Node.js** — servidor de dev leve com CORS local
-- **Testes unitários** — Node.js com asserts nativos (fase por fase)
+- **Three.js 0.186** — WebGL com pooling total, InstancedMesh e materiais compartilhados
+- **Vanilla JS ES Modules** — zero frameworks, zero bundlers, zero build
+- **Node.js** — servidor de dev local (`server.mjs`)
+- **Testes headless** — `npm test` (checagens lógicas em `tests/logic-check.mjs`)
 
 ### Arquitetura
 
 ```
-farol-zero/
-├── index.html          # Página principal
-├── style.css           # Estilização responsiva (mobile-first)
-├── server.mjs          # Servidor de dev local
-├── package.json        # Dependencies: three@0.186
-├── src/
-│   ├── main.js         # Loop principal + gerenciamento de estados
-│   ├── config.js       # Configurações de gameplay (balanceamento)
-│   ├── world.js        # Cena, iluminação, câmera
-│   ├── player.js       # Movimento, câmera, limites
-│   ├── combat.js       # Disparo automático, projéteis
-│   ├── enemies.js      # Spawn, IA de perseguição, dano
-│   ├── objectives.js   # Cristais, faróis, vitória
-│   └── ui.js           # HUD, menu, overlays
-├── tests/
-│   ├── phase*-check.mjs   # Testes de regressão por fase
-│   └── frame-check.mjs    # Verificações de frame
-└── vendor/
-    └── three.module.js    # Three.js (pinned)
+src/
+  config.js     → todos os números de balanceamento (5 fases, tipos, recursos)
+  world.js      → renderer, câmera ortográfica, arena por setor (InstancedMesh de decoração)
+  player.js     → drone do jogador (animação, piscar em invulnerabilidade)
+  enemies.js    → pools por tipo, spawn por pesos, perseguição, tiro do artilheiro
+  combat.js     → pools de projéteis (jogador + inimigos), tiro automático
+  objectives.js → cristais, canalização e faróis do setor
+  upgrades.js   → melhorias (lógica pura, testável)
+  fx.js         → partículas em pool fixo
+  input.js      → teclado + joystick (Pointer Events)
+  ui.js         → HUD, menus, tela de melhorias, flash de dano
+  main.js       → máquina de estados da campanha e loop único
+tests/
+  logic-check.mjs → checagens headless (npm test)
 ```
+
+---
+
+## ⚡ Diferenças vs. a V1 (nunca pior)
+
+- Todos os números originais preservados: cadência 0,6 s, alcance 10, velocidade de projétil 18, dano 1, invulnerabilidade 0,8 s, vida 100, canalização 2 s, custo base 8, 6 cristais iniciais, 5 cristais por abate, `maxLoose` 30, pixel ratio máx. 1,5, clamp de dt 0,05.
+- **Pooling total** (projéteis, partículas, drones): zero alocação por frame.
+- **1 draw call** para a decoração externa (InstancedMesh) e materiais compartilhados.
+- Câmera ortográfica recalculada por setor/aspecto — a arena inteira cabe em qualquer proporção de tela (retrato ↔ paisagem).
+- **Progressão real:** 5 fases com economia, ameaças e ritmo crescentes.
+
+> A V1 (MVP original — arena única, 3 faróis) está preservada na branch [`v1`](https://github.com/Ambrosios13/farol-zero/tree/v1) do repositório.
+
+---
+
+## 🧪 Testes
+
+```bash
+npm test        # node tests/logic-check.mjs
+```
+
+Cobre: framing da câmera, sorteio/aplicação de melhorias, canalização (saldo, cobrança única, vitória única), coleta de cristais, teto de população, spawn longe do jogador, morte única por inimigo, combate automático e projéteis do artilheiro.
 
 ---
 
@@ -104,16 +154,16 @@ Este é o diferencial do projeto: **todo o código foi escrito com a ajuda de um
 
 ### Configuração do Modelo
 ```
-Modelo:    Qwen-3.8 27B Q3-XXS
-Loader:    Ollama
+Modelo:      Qwen-3.8 27B Q3-XXS
+Loader:      Ollama
 Quantização: Q3-XXS (extremamente comprimida)
-Harness: Pi
+Harness:     Pi
 ```
 
 ### O pipeline de desenvolvimento
-1. Eu descrevia o próximo passo do jogo em linguagem natural
-2. O **pi harness** orquestrava a geração do código pelo Qwen local
-3. O modelo gerava código, eu validava, e iterávamos
+1. Descrevia-se o próximo passo do jogo em linguagem natural
+2. O **harness pi** orquestrava a geração do código pelo Qwen local
+3. O modelo gerava código, validava-se, e iterávamos
 
 ### O que isso prova?
 - Modelos quantizados de ~27B podem ser **sérios colaboradores de programação**
@@ -123,53 +173,13 @@ Harness: Pi
 
 ---
 
-## 🧪 Testes
-
-```bash
-# Executar todos os testes de regressão
-node tests/phase4-check.mjs
-node tests/phase3-check.mjs
-node tests/phase2-check.mjs
-```
-
-Todos os testes passam ✅ — cobrindo arena, combate, objetivos e estados do jogo.
-
----
-
-## 🚀 Roadmap (Fases planejadas)
-
-| Fase | Conteúdo | Status |
-|------|----------|--------|
-| 1 | Arena, câmera, controles (WASD + joystick) | ✅ Completo |
-| 2 | Menu, pausa, HUD, cronômetro, reinício | ✅ Completo |
-| 3 | Combate mínimo: drones perseguidores | ✅ Completo |
-| 4 | **Objetivo completo:** cristais, faróis, vitória | ✅ Completo |
-| 5 | Pressão contínua (novas ondas, escalonamento) | 📝 Planejado |
-| 6 | Melhorias durante a partida (escolhas estratégicas) | 📝 Planejado |
-| 7 | Legibilidade, partículas, feedback visual | 📝 Planejado |
-| 8 | Validação em celular, balanceamento final | 📝 Planejado |
-
-## 📸 Screenshots
-
-![Gameplay 1](Assets/img1farol.png)
-![Gameplay 2](Assets/img2farol.png)
-![Gameplay 3](Assets/img3farol.png)
-
----
-
----
-
 ## 📜 Licença
 
 Este projeto é software livre. Sinta-se à vontade para estudar o código, forkar e adaptar.
 
----
-
 ## 🙌 Créditos
 
-Criado por Ambrosio (https://github.com/Ambrosios13) com assistência do modelo **Qwen 3.8 27B Q3-XXS** via Ollama + pi harness.
-
-Hardware: [Sua configuração de PC]
+Criado por [Ambrosio](https://github.com/Ambrosios13) com assistência do modelo **Qwen 3.8 27B Q3-XXS** via Ollama + pi harness.
 
 ---
 
